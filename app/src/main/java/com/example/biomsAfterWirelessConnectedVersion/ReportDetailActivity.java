@@ -248,6 +248,14 @@ public class ReportDetailActivity extends AppCompatActivity {
         if (trials == null || trials.isEmpty()) {
             return "N/A";
         }
+        // One trial per line. The horizontal flow used before let short
+        // values (e.g. RMS ML) sit two-to-a-line while long ones wrapped,
+        // and Android treats "/" as a line-break opportunity, so a
+        // wrapped "mm/s" could leave the "s" alone on the next line.
+        // Inside a line, non-breaking spaces and a word joiner after
+        // any "/" keep "Tn: value unit" together as one unbreakable
+        // chunk; the same protection covers the Avg line.
+        String displayUnit = unit.replace("/", "/\u2060");
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < trials.size(); i++) {
             if (i > 0) {
