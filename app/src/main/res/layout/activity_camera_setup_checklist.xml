@@ -75,7 +75,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="28dp"
             android:fontFamily="@font/profile_pro"
-            android:text="Make sure you are in full visible view to the camera: including very visible feet and head that are not close to the edges."
+            android:text="Make sure your whole body is visible to the camera, with your head and feet clearly in frame and not too close to the edges of the camera view."
             android:textColor="@color/black"
             android:textSize="18sp" />
 
