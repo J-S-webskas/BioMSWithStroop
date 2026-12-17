@@ -5,7 +5,6 @@ import static android.view.View.VISIBLE;
 
 import android.Manifest;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -16,10 +15,10 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.CheckBox;
-import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.TextView;
+import android.widget.Toast;
 import android.widget.VideoView;
 import android.widget.ImageView;
 import androidx.annotation.NonNull;
@@ -29,12 +28,15 @@ import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.widget.NestedScrollView;
 
-import java.util.Locale;
 
 public class MarkDistanceAndCamera extends AppCompatActivity {
 
     private static final int CAMERA_PERMISSION_REQUEST_CODE = 100;
     private static boolean preview = true;
+    private String pendingAssessmentType;
+    private boolean pendingSomeoneRecord;
+    private NestedScrollView pendingScrollView;
+    private FrameLayout pendingFragmentContainer;
 
     // In on Create view, if users click the "I will prop the camera up", automatically set the camera to front facing (for preview & test)
     // Show the 2nd title, body and images
@@ -107,31 +109,17 @@ public class MarkDistanceAndCamera extends AppCompatActivity {
             propRecord.setVisibility(GONE);
         }
 
-        next.setOnClickListener(v -> {
+        next.setOnClickListener(v -> requestPermissionsAndLaunchPreview(
+                assessmentType, someoneRecord, scrollView, fragmentContainer));
 
-            // Check if permission is granted
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
-                    != PackageManager.PERMISSION_GRANTED) {
-                // Directly request permission
-                ActivityCompat.requestPermissions(this,
-                        new String[]{Manifest.permission.CAMERA},
-                        CAMERA_PERMISSION_REQUEST_CODE);
-                return;
-            }
-
-            if ("DualTask".equals(assessmentType)
-                    && ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-                    != PackageManager.PERMISSION_GRANTED) {
-                ActivityCompat.requestPermissions(this,
-                        new String[]{Manifest.permission.RECORD_AUDIO},
-                        REQUEST_CODE_AUDIO_PERM);
-                return;
-            }
-
-            // Before the camera (and its countdown) starts: confirm the
-            // camera distance, then the secure-surface setup.
-            showDistancePrompt(assessmentType, someoneRecord, scrollView, fragmentContainer);
-        });
+        if (!seeInstructionsOnly) {
+            // Normal test flow goes straight to camera preview. The setup
+            // checklist is shown after Start Test is tapped in preview,
+            // instead of showing these instructions before the preview.
+            scrollView.setVisibility(GONE);
+            scrollView.post(() -> requestPermissionsAndLaunchPreview(
+                    assessmentType, someoneRecord, scrollView, fragmentContainer));
+        }
 
         // Re-enable scrolling when returning from fragment
         getSupportFragmentManager().addOnBackStackChangedListener(() -> {
@@ -147,102 +135,41 @@ public class MarkDistanceAndCamera extends AppCompatActivity {
         });
     }
 
-    // Pre-test prompts (run after Next, before the camera/countdown).
-    private float getRecordedDistance() {
-        SharedPreferences p = getSharedPreferences(
-                PoseLandmarkerHelper.TRIAL_SETUP_PREFS, MODE_PRIVATE);
-        return p.getFloat(PoseLandmarkerHelper.KEY_MANUAL_DISTANCE_M, 0f);
-    }
+    private void requestPermissionsAndLaunchPreview(String assessmentType,
+                                                    boolean someoneRecord,
+                                                    NestedScrollView scrollView,
+                                                    FrameLayout fragmentContainer) {
+        pendingAssessmentType = assessmentType;
+        pendingSomeoneRecord = someoneRecord;
+        pendingScrollView = scrollView;
+        pendingFragmentContainer = fragmentContainer;
 
-    /** Prompt 1: is the camera distance correct for this test? Blocks the
-     *  flow until a distance exists. Yes -> secure-surface prompt;
-     *  Edit -> distance dialog, then back here to confirm the new value. */
-    private void showDistancePrompt(String assessmentType, boolean someoneRecord,
-                                    NestedScrollView scrollView, FrameLayout fragmentContainer) {
-        float d = getRecordedDistance();
-        if (d <= 0f) {
-            new AlertDialog.Builder(this)
-                    .setTitle("Camera Distance Required")
-                    .setMessage("No camera distance has been entered yet.\n\n"
-                            + "\u26A0 Camera distance directly influences accuracy.\n\n"
-                            + "Measure the distance from the camera to the spot where "
-                            + "you will stand, then enter it to continue.")
-                    .setPositiveButton("Enter Distance", (dlg, w) ->
-                            showDistanceEditDialog(() -> showDistancePrompt(
-                                    assessmentType, someoneRecord, scrollView, fragmentContainer)))
-                    .setNegativeButton("Not Now", null)
-                    .show();
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+                != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this,
+                    new String[]{Manifest.permission.CAMERA},
+                    CAMERA_PERMISSION_REQUEST_CODE);
             return;
         }
-        new AlertDialog.Builder(this)
-                .setTitle("Camera Distance")
-                .setMessage(String.format(Locale.US,
-                        "Is this camera distance correct for this test?\n\n%.2f meters\n\n"
-                                + "\u26A0 Camera distance directly influences accuracy.", d))
-                .setPositiveButton("Yes", (dlg, w) ->
-                        showSecureSurfacePrompt(assessmentType, someoneRecord, scrollView, fragmentContainer))
-                .setNegativeButton("Edit", (dlg, w) ->
-                        showDistanceEditDialog(() -> showDistancePrompt(
-                                assessmentType, someoneRecord, scrollView, fragmentContainer)))
-                .show();
-    }
 
-    private void showDistanceEditDialog(Runnable onSaved) {
-        View dialogView = getLayoutInflater().inflate(R.layout.dialog_trial_distance, null);
-        EditText distanceInput = dialogView.findViewById(R.id.distanceInput);
-        float current = getRecordedDistance();
-        if (current > 0) {
-            distanceInput.setText(String.format(Locale.US, "%.2f", current));
+        if ("DualTask".equals(assessmentType)
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this,
+                    new String[]{Manifest.permission.RECORD_AUDIO},
+                    REQUEST_CODE_AUDIO_PERM);
+            return;
         }
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("Camera Distance")
-                .setMessage("Tape-measured distance from the camera to where you will stand, in meters.")
-                .setView(dialogView)
-                .setPositiveButton("Save", null)
-                .setNegativeButton("Cancel", null)
-                .create();
-        dialog.setOnShowListener(dlg -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                .setOnClickListener(v -> {
-                    String s = distanceInput.getText().toString().trim();
-                    try {
-                        double val = Double.parseDouble(s);
-                        if (val < 0.5 || val > 10) {
-                            distanceInput.setError("Enter a distance between 0.5 and 10 m");
-                            return;
-                        }
-                        getSharedPreferences(PoseLandmarkerHelper.TRIAL_SETUP_PREFS, MODE_PRIVATE)
-                                .edit().putFloat(PoseLandmarkerHelper.KEY_MANUAL_DISTANCE_M,
-                                        (float) val).apply();
-                        dialog.dismiss();
-                        if (onSaved != null) onSaved.run();
-                    } catch (NumberFormatException e) {
-                        distanceInput.setError("Invalid number format");
-                    }
-                }));
-        dialog.show();
-    }
 
-    /** Prompt 2: CRITICAL — the phone must be on a secure surface, not
-     *  held. Shown in every mode, including someone-records: the recorder
-     *  can prop the phone up against a vertical surface instead of
-     *  holding it, so the question applies there too. It sits in its
-     *  usual place, after the camera-distance prompt. Yes -> countdown. */
-    private void showSecureSurfacePrompt(String assessmentType, boolean someoneRecord,
-                                         NestedScrollView scrollView, FrameLayout fragmentContainer) {
-        new AlertDialog.Builder(this)
-                .setTitle("\u26A0 CRITICAL")
-                .setMessage("Is the phone on A SECURE SURFACE AND NOT BEING HELD?\n\n"
-                        + "If the phone moves, its movement is recorded as body sway "
-                        + "and the results will be wrong.")
-                .setPositiveButton("Yes", (dlg, w) ->
-                        launchCameraPreview(assessmentType, someoneRecord, scrollView, fragmentContainer))
-                .setNegativeButton("No", null)
-                .show();
+        launchCameraPreview(assessmentType, someoneRecord, scrollView, fragmentContainer);
     }
 
     /** The camera launch that used to run directly from Next. */
     private void launchCameraPreview(String assessmentType, boolean someoneRecord,
                                      NestedScrollView scrollView, FrameLayout fragmentContainer) {
+        if (getSupportFragmentManager().findFragmentById(R.id.fragment_container) != null) {
+            return;
+        }
         if (scrollView != null) {
             scrollView.setVisibility(GONE);
         }
@@ -270,26 +197,41 @@ public class MarkDistanceAndCamera extends AppCompatActivity {
                                            @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
 
+        if (requestCode == CAMERA_PERMISSION_REQUEST_CODE) {
+            if (grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                requestPermissionsAndLaunchPreview(pendingAssessmentType,
+                        pendingSomeoneRecord, pendingScrollView,
+                        pendingFragmentContainer);
+            } else {
+                Toast.makeText(this, "Camera permission is required for this test.",
+                        Toast.LENGTH_LONG).show();
+                finish();
+            }
+            return;
+        }
+
         if (requestCode == REQUEST_CODE_AUDIO_PERM) {
             if (grantResults.length > 0
                     && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                requestPermissionsAndLaunchPreview(pendingAssessmentType,
+                        pendingSomeoneRecord, pendingScrollView,
+                        pendingFragmentContainer);
             } else {
                 new AlertDialog.Builder(this)
                         .setTitle("Microphone Required")
                         .setMessage("The Dual Task test needs microphone access to detect your spoken answers. "
                                 + "Without it, the test cannot run.")
-                        .setPositiveButton("Try Again", (d, w) -> {
-                            ActivityCompat.requestPermissions(this,
-                                    new String[]{Manifest.permission.RECORD_AUDIO},
-                                    REQUEST_CODE_AUDIO_PERM);
-                        })
-                        .setNegativeButton("Cancel", (d, w) -> { /* stay on this screen */ })
+                        .setPositiveButton("Try Again", (d, w) ->
+                                requestPermissionsAndLaunchPreview(pendingAssessmentType,
+                                        pendingSomeoneRecord, pendingScrollView,
+                                        pendingFragmentContainer))
+                        .setNegativeButton("Cancel", (d, w) -> finish())
                         .setCancelable(false)
                         .show();
             }
         }
     }
-
     private void setupVideoView(VideoView videoView, Uri uri) {
         videoView.setVideoURI(uri);
         videoView.setOnPreparedListener(mp -> {

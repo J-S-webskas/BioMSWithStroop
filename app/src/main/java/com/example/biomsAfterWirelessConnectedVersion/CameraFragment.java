@@ -4,6 +4,7 @@ import static android.view.View.GONE;
 import static android.view.View.VISIBLE;
 
 import android.Manifest;
+import android.app.Activity;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.Intent;
@@ -79,6 +80,7 @@ public class CameraFragment extends Fragment implements PoseLandmarkerHelper.Lan
     private View rootView;
     private static final String TAG = "Pose Landmarker";
     private static final int REQUEST_CODE_CANCEL_TEST = 200;
+    private static final int REQUEST_CODE_SETUP_CHECKLIST = 2002;
     private FragmentCameraBinding _fragmentCameraBinding;
     // Start-button funnel only: what the get-ready countdown's end
     // action runs right after its start sequence (create the hidden
@@ -113,6 +115,7 @@ public class CameraFragment extends Fragment implements PoseLandmarkerHelper.Lan
     private String assessmentType = "";
     private Handler countdownHandler = new Handler(Looper.getMainLooper());
     private boolean isPreviewMode = true;
+    private boolean setupChecklistCompleted = false;
     private String SOURCE_ACTIVITY = "";
     Button btnCancel;
 
@@ -183,6 +186,33 @@ public class CameraFragment extends Fragment implements PoseLandmarkerHelper.Lan
             // instead of losing this trial's Stroop result entirely.
             pendingStroopStart = false;
             startStroopVoiceTest();
+        }
+    }
+
+    @Override
+    public void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_CODE_SETUP_CHECKLIST
+                || resultCode != Activity.RESULT_OK) {
+            return;
+        }
+
+        setupChecklistCompleted = true;
+        if (btnCancel != null) {
+            btnCancel.setText("Begin Test");
+            btnCancel.setEnabled(true);
+            btnCancel.setAlpha(1.0f);
+        }
+        if (getView() != null) {
+            TextView tvInstruction = getView().findViewById(R.id.tv_preview_instruction);
+            if (tvInstruction != null) {
+                tvInstruction.setText("PREVIEW MODE");
+                tvInstruction.setVisibility(VISIBLE);
+            }
+            ImageButton back = getView().findViewById(R.id.back);
+            if (back != null) {
+                back.setVisibility(VISIBLE);
+            }
         }
     }
 
@@ -680,6 +710,18 @@ public class CameraFragment extends Fragment implements PoseLandmarkerHelper.Lan
             }, 3000);
 
             btnCancel.setOnClickListener(v -> {
+                if (!setupChecklistCompleted) {
+                    // Preview comes first. Tapping Start Test opens the
+                    // setup checklist; returning from it changes this
+                    // button to Begin Test.
+                    cancelCountdown();
+                    Intent checklistIntent = new Intent(requireContext(),
+                            CameraSetupChecklistActivity.class);
+                    startActivityForResult(checklistIntent,
+                            REQUEST_CODE_SETUP_CHECKLIST);
+                    return;
+                }
+
                 // Switch to TEST MODE
                 isPreviewMode = false;
 
