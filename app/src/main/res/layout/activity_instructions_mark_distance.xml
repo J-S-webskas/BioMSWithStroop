@@ -93,7 +93,7 @@
                 android:id="@+id/surfaceBody"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Some options to prop up the camera include a table and books, or a music stand. The surface must be firm and hold the camera steadily"
+                android:text="Some options to prop up the camera include a table and books, or a music stand. The surface must be firm and hold the camera steadily. Keep the phone upright and level, facing you straight-on. Do not tilt it up, down, or sideways."
                 app:layout_constraintTop_toBottomOf="@id/propRecording"
                 android:paddingStart="30dp"
                 android:paddingEnd="30dp"
