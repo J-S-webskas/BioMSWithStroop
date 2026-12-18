@@ -69,7 +69,7 @@
                 android:id="@+id/tv_preview_instruction"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="This is preview mode. Hit next to start the test. Make sure you are in full view."
+                android:text="PREVIEW MODE"
                 android:textColor="@android:color/white"
                 android:textSize="14sp"
                 android:background="#80000000"
