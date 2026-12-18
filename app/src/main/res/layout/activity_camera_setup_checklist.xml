@@ -66,8 +66,9 @@
             android:layout_width="match_parent"
             android:layout_height="180dp"
             android:layout_marginTop="12dp"
-            android:background="@drawable/checklist_image_placeholder"
-            android:contentDescription="Image space for a vertical, level camera" />
+            android:contentDescription="Correct vertical phone position compared with an incorrect tilted phone position"
+            android:scaleType="fitCenter"
+            android:src="@drawable/checklist_vertical_not_tilted" />
 
         <CheckBox
             android:id="@+id/check_full_view"
@@ -100,8 +101,9 @@
             android:layout_width="match_parent"
             android:layout_height="180dp"
             android:layout_marginTop="12dp"
-            android:background="@drawable/checklist_image_placeholder"
-            android:contentDescription="Image space for measuring the distance to the camera" />
+            android:contentDescription="Measuring the distance from the phone to where you stand"
+            android:scaleType="fitCenter"
+            android:src="@drawable/checklist_measure_distance" />
 
         <Button
             android:id="@+id/checklist_continue"
